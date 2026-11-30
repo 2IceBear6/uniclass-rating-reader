@@ -982,6 +982,7 @@
       if (sortEl) state.filters.sort = sortEl.value;
 
       await loadOverview();
+      await loadRatingHistory();
       await loadAllReviews();
       await loadDailyHistory();
     });
@@ -2098,6 +2099,32 @@
 
 
     /**
+     * Tải lịch sử điểm đánh giá (Store snapshots) từ API backend hoặc tệp tĩnh ratings.json
+     */
+    async function loadRatingHistory() {
+      try {
+        const url = isStaticEnvironment()
+          ? "./data/ratings.json"
+          : "/api/apps/uniclass/ratings?limit=5000";
+
+        let res;
+        try {
+          res = await fetch(url);
+        } catch (_) {}
+
+        if (!res || !res.ok) {
+          res = await fetch("./data/ratings.json");
+        }
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        const payload = await res.json();
+        state.snapshots = Array.isArray(payload.data) ? payload.data : [];
+      } catch (err) {
+        console.warn("[loadRatingHistory] Không thể tải lịch sử snapshot:", err);
+        state.snapshots = state.snapshots || [];
+      }
+    }
+
+    /**
      * Tải toàn bộ danh sách nhận xét từ API backend (khi chạy local) hoặc tệp tĩnh (khi chạy trên GitHub Pages)
      */
     async function loadAllReviews() {
@@ -2500,7 +2527,7 @@
 
       if (descEl) {
         descEl.textContent = isRatingMode
-          ? "Điểm đánh giá trung bình tích lũy của Android và iOS tính đến thời điểm từng ngày"
+          ? "Điểm đánh giá trên Store của Android và iOS tính đến thời điểm từng ngày"
           : "Số liệu nhận xét mới, cảm xúc và điểm trung bình theo từng ngày";
       }
 
@@ -2594,21 +2621,35 @@
         });
       }
 
-      // 2. Sắp xếp tăng dần để tính điểm đánh giá tích lũy đến thời điểm từng ngày
+      // 2. Sắp xếp tăng dần để ghép điểm Store snapshot mới nhất tính đến hết từng ngày
       const ascendingDays = Array.from(daysMap.values())
         .filter(item => item.date <= today)
         .sort((a, b) => a.date.localeCompare(b.date));
 
-      let cumAndroidSum = 0, cumAndroidCount = 0;
-      let cumIosSum = 0, cumIosCount = 0;
-      for (const dayItem of ascendingDays) {
-        cumAndroidSum += dayItem.androidSum;
-        cumAndroidCount += dayItem.androidCount;
-        cumIosSum += dayItem.iosSum;
-        cumIosCount += dayItem.iosCount;
+      const androidSnaps = (state.snapshots || [])
+        .filter(s => s.platform === 'android' && s.collectedAt)
+        .sort((a, b) => a.collectedAt.localeCompare(b.collectedAt));
+      const iosSnaps = (state.snapshots || [])
+        .filter(s => s.platform === 'ios' && s.collectedAt)
+        .sort((a, b) => a.collectedAt.localeCompare(b.collectedAt));
 
-        dayItem.androidCumulativeAvg = cumAndroidCount > 0 ? Number((cumAndroidSum / cumAndroidCount).toFixed(2)) : 0;
-        dayItem.iosCumulativeAvg = cumIosCount > 0 ? Number((cumIosSum / cumIosCount).toFixed(2)) : 0;
+      let aIdx = 0;
+      let latestAndroidRating = 0;
+      let iIdx = 0;
+      let latestIosRating = 0;
+
+      for (const dayItem of ascendingDays) {
+        while (aIdx < androidSnaps.length && (androidSnaps[aIdx].collectedAt || "").slice(0, 10) <= dayItem.date) {
+          latestAndroidRating = Number(androidSnaps[aIdx].averageRating) || 0;
+          aIdx++;
+        }
+        while (iIdx < iosSnaps.length && (iosSnaps[iIdx].collectedAt || "").slice(0, 10) <= dayItem.date) {
+          latestIosRating = Number(iosSnaps[iIdx].averageRating) || 0;
+          iIdx++;
+        }
+
+        dayItem.androidStoreRating = latestAndroidRating;
+        dayItem.iosStoreRating = latestIosRating;
       }
 
       // 3. Sắp xếp các ngày từ mới nhất đến cũ nhất để hiển thị
@@ -2621,8 +2662,8 @@
 
       tbody.innerHTML = "";
       for (const dayItem of sortedDays) {
-        const displayAndroidAvg = isRatingMode ? dayItem.androidCumulativeAvg : dayItem.androidAvg;
-        const displayIosAvg = isRatingMode ? dayItem.iosCumulativeAvg : dayItem.iosAvg;
+        const displayAndroidAvg = isRatingMode ? dayItem.androidStoreRating : dayItem.androidAvg;
+        const displayIosAvg = isRatingMode ? dayItem.iosStoreRating : dayItem.iosAvg;
 
         const row = document.createElement("tr");
         row.className = "hover:bg-charcoal-850/60 transition-colors";
@@ -2882,6 +2923,7 @@
      */
     async function refreshData() {
       await loadOverview();
+      await loadRatingHistory();
       await loadAllReviews();
       await loadDailyHistory();
       showToast("Đã làm mới dữ liệu thống kê!", "success");

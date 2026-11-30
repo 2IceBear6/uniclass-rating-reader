@@ -28,6 +28,9 @@ export async function exportStaticSite(outputDir = "./dist-static"): Promise<voi
   // Lấy tối đa 1000 bài nhận xét mới nhất cho giao diện tĩnh
   const reviews = await storage.getReviews("uniclass", { limit: 1000 });
 
+  console.log("[Export] Đang lấy lịch sử điểm đánh giá (rating snapshots)...");
+  const snapshots = await storage.getRatingSnapshots("uniclass", { limit: 5000 });
+
   // 1. Ghi tệp overview.json
   const overviewPath = path.join(dataDir, "overview.json");
   await fs.writeFile(overviewPath, JSON.stringify(overview, null, 2), "utf-8");
@@ -44,6 +47,16 @@ export async function exportStaticSite(outputDir = "./dist-static"): Promise<voi
   const reviewsPath = path.join(dataDir, "reviews.json");
   await fs.writeFile(reviewsPath, JSON.stringify(reviewsPayload, null, 2), "utf-8");
   console.log(`[Export] Đã xuất: ${reviewsPath} (${reviews.length} nhận xét)`);
+
+  // 2b. Ghi tệp ratings.json
+  const ratingsPayload = {
+    appId: "uniclass",
+    total: snapshots.length,
+    data: snapshots,
+  };
+  const ratingsPath = path.join(dataDir, "ratings.json");
+  await fs.writeFile(ratingsPath, JSON.stringify(ratingsPayload, null, 2), "utf-8");
+  console.log(`[Export] Đã xuất: ${ratingsPath} (${snapshots.length} snapshots)`);
 
   // 3. Sao chép index.html từ src/web/ sang dist-static/
   const srcHtmlPath = path.resolve("src/web/index.html");
