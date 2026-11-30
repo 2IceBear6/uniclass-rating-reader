@@ -174,7 +174,7 @@
           class="tab-btn px-3 py-1.5 rounded-md font-medium text-slate-400 hover:text-slate-200 hover:bg-charcoal-850 flex items-center gap-1.5 transition-colors focus:outline-none"
           style="border-color: transparent;">
           <span>📅</span>
-          <span>Thống Kê Ngày</span>
+          <span>Thống Kê</span>
         </button>
         <button onclick="switchTab('api')" id="tab-btn-api"
           class="tab-btn px-3 py-1.5 rounded-md font-medium text-slate-400 hover:text-slate-200 hover:bg-charcoal-850 flex items-center gap-1.5 transition-colors focus:outline-none"
@@ -711,18 +711,26 @@
 
       <div class="bg-charcoal-900 rounded-xl p-5 panel-border">
         <div
-          class="flex flex-col sm:flex-row sm:items-center justify-between pb-3 border-b border-charcoal-800 mb-4 gap-2">
+          class="flex flex-col sm:flex-row sm:items-center justify-between pb-3 border-b border-charcoal-800 mb-4 gap-3">
           <div>
             <h3 class="text-sm font-semibold text-white flex items-center gap-2">
-              <span>📅 Báo Cáo Thống Kê Theo Từng Ngày (daily-stats/YYYY-MM-DD.json)</span>
+              <span>📅 Báo Cáo Thống Kê (daily-stats/YYYY-MM-DD.json)</span>
             </h3>
-            <p class="text-xs text-slate-400 mt-0.5">Số liệu nhận xét mới và cảm xúc được tự động tính toán tổng hợp mỗi
-              ngày</p>
+            <p id="daily-mode-desc" class="text-xs text-slate-400 mt-0.5">Số liệu nhận xét mới, cảm xúc và điểm trung bình theo từng ngày</p>
           </div>
-          <!-- <div class="flex items-center gap-2 font-mono text-xs">
-            <label class="text-slate-400">Chọn ngày:</label>
-            <input type="date" id="daily-picker" onchange="loadSpecificDayStats()" class="bg-charcoal-850 border border-charcoal-750 text-white rounded px-2.5 py-1 text-xs focus:outline-none focus:border-brand-cyan" />
-          </div> -->
+          <div class="inline-flex p-1 bg-charcoal-950 rounded-lg border border-charcoal-800 font-mono text-xs self-start sm:self-auto"
+            role="tablist">
+            <button id="daily-mode-btn-daily" onclick="setDailyStatsMode('daily')"
+              class="daily-mode-btn px-3.5 py-1.5 rounded-md font-semibold text-brand-cyan bg-charcoal-800 border border-charcoal-700 flex items-center gap-1.5 transition-all focus:outline-none"
+              style="border-color: #23324E;">
+              <span>Thống kê ngày</span>
+            </button>
+            <button id="daily-mode-btn-rating" onclick="setDailyStatsMode('rating')"
+              class="daily-mode-btn px-3.5 py-1.5 rounded-md font-medium text-slate-400 hover:text-white border border-transparent flex items-center gap-1.5 transition-all focus:outline-none"
+              style="border-color: transparent;">
+              <span>Thống kê điểm đánh giá</span>
+            </button>
+          </div>
         </div>
 
         <!-- Specific Selected Day Detail Card -->
@@ -743,8 +751,8 @@
                 <th class="py-2.5 px-3">Tích Cực</th>
                 <th class="py-2.5 px-3">Trung Tính</th>
                 <th class="py-2.5 px-3">Tiêu Cực</th>
-                <th class="py-2.5 px-3">Android Avg</th>
-                <th class="py-2.5 px-3">iOS Avg</th>
+                <th id="daily-col-android" class="py-2.5 px-3">Android Avg</th>
+                <th id="daily-col-ios" class="py-2.5 px-3">iOS Avg</th>
                 <th class="py-2.5 px-3">Thao tác</th>
               </tr>
             </thead>
@@ -919,6 +927,7 @@
       sentimentChart: null,
       dailyStackedChart: null,
       dailyChartGrouping: 'sentiment',
+      dailyStatsMode: 'daily', // 'daily' (Thống kê ngày) | 'rating' (Thống kê điểm đánh giá)
       currentModalJson: '',
     };
 
@@ -2460,13 +2469,61 @@
     }
 
     /**
+     * Chuyển đổi chế độ hiển thị trong tab Thống Kê ('daily' | 'rating')
+     * @param {string} mode Chế độ thống kê ('daily' cho Thống kê ngày, 'rating' cho Thống kê điểm đánh giá)
+     */
+    function setDailyStatsMode(mode) {
+      state.dailyStatsMode = mode === 'rating' ? 'rating' : 'daily';
+
+      const btnDaily = document.getElementById("daily-mode-btn-daily");
+      const btnRating = document.getElementById("daily-mode-btn-rating");
+      const descEl = document.getElementById("daily-mode-desc");
+      const colAndroid = document.getElementById("daily-col-android");
+      const colIos = document.getElementById("daily-col-ios");
+
+      const applyBtnState = (btn, isActive) => {
+        if (!btn) return;
+        if (isActive) {
+          btn.classList.remove("text-slate-400", "font-medium", "border-transparent");
+          btn.classList.add("text-brand-cyan", "bg-charcoal-800", "border-charcoal-700", "font-semibold");
+          btn.style.borderColor = "#23324E";
+        } else {
+          btn.classList.remove("text-brand-cyan", "bg-charcoal-800", "border-charcoal-700", "font-semibold");
+          btn.classList.add("text-slate-400", "font-medium", "border-transparent");
+          btn.style.borderColor = "transparent";
+        }
+      };
+
+      const isRatingMode = state.dailyStatsMode === 'rating';
+      applyBtnState(btnDaily, !isRatingMode);
+      applyBtnState(btnRating, isRatingMode);
+
+      if (descEl) {
+        descEl.textContent = isRatingMode
+          ? "Điểm đánh giá trung bình tích lũy của Android và iOS tính đến thời điểm từng ngày"
+          : "Số liệu nhận xét mới, cảm xúc và điểm trung bình theo từng ngày";
+      }
+
+      if (colAndroid) {
+        colAndroid.textContent = isRatingMode ? "Android" : "Android Avg";
+      }
+      if (colIos) {
+        colIos.textContent = isRatingMode ? "iOS" : "iOS Avg";
+      }
+
+      renderDailyHistoryTable();
+    }
+
+    /**
      * Kết xuất bảng thống kê các ngày gần đây vào tbody #daily-table-body theo ngày đăng thực tế (createdAt)
+     * Hỗ trợ 2 chế độ: 'daily' (điểm TB theo ngày) và 'rating' (điểm TB tích lũy đến ngày đó)
      */
     async function renderDailyHistoryTable() {
       const tbody = document.getElementById("daily-table-body");
       if (!tbody) return;
 
       const today = new Date().toISOString().slice(0, 10);
+      const isRatingMode = state.dailyStatsMode === 'rating';
 
       // 1. Nhóm toàn bộ nhận xét theo ngày đăng bài thực tế của người dùng (createdAt)
       const reviewDayGroups = new Map();
@@ -2507,8 +2564,14 @@
           positive: pos,
           neutral: neu,
           negative: neg,
+          androidSum,
+          androidCount,
+          iosSum,
+          iosCount,
           androidAvg: androidCount > 0 ? Number((androidSum / androidCount).toFixed(2)) : 0,
           iosAvg: iosCount > 0 ? Number((iosSum / iosCount).toFixed(2)) : 0,
+          androidCumulativeAvg: 0,
+          iosCumulativeAvg: 0,
         });
       }
 
@@ -2520,15 +2583,36 @@
           positive: 0,
           neutral: 0,
           negative: 0,
+          androidSum: 0,
+          androidCount: 0,
+          iosSum: 0,
+          iosCount: 0,
           androidAvg: 0,
           iosAvg: 0,
+          androidCumulativeAvg: 0,
+          iosCumulativeAvg: 0,
         });
       }
 
-      // 2. Sắp xếp các ngày từ mới nhất đến cũ nhất (loại bỏ ngày tương lai nếu có)
-      const sortedDays = Array.from(daysMap.values())
+      // 2. Sắp xếp tăng dần để tính điểm đánh giá tích lũy đến thời điểm từng ngày
+      const ascendingDays = Array.from(daysMap.values())
         .filter(item => item.date <= today)
-        .sort((a, b) => b.date.localeCompare(a.date));
+        .sort((a, b) => a.date.localeCompare(b.date));
+
+      let cumAndroidSum = 0, cumAndroidCount = 0;
+      let cumIosSum = 0, cumIosCount = 0;
+      for (const dayItem of ascendingDays) {
+        cumAndroidSum += dayItem.androidSum;
+        cumAndroidCount += dayItem.androidCount;
+        cumIosSum += dayItem.iosSum;
+        cumIosCount += dayItem.iosCount;
+
+        dayItem.androidCumulativeAvg = cumAndroidCount > 0 ? Number((cumAndroidSum / cumAndroidCount).toFixed(2)) : 0;
+        dayItem.iosCumulativeAvg = cumIosCount > 0 ? Number((cumIosSum / cumIosCount).toFixed(2)) : 0;
+      }
+
+      // 3. Sắp xếp các ngày từ mới nhất đến cũ nhất để hiển thị
+      const sortedDays = ascendingDays.sort((a, b) => b.date.localeCompare(a.date));
 
       if (sortedDays.length === 0) {
         tbody.innerHTML = `<tr><td colspan="8" class="py-4 text-center text-slate-500">Chưa có dữ liệu thống kê ngày nào.</td></tr>`;
@@ -2537,6 +2621,9 @@
 
       tbody.innerHTML = "";
       for (const dayItem of sortedDays) {
+        const displayAndroidAvg = isRatingMode ? dayItem.androidCumulativeAvg : dayItem.androidAvg;
+        const displayIosAvg = isRatingMode ? dayItem.iosCumulativeAvg : dayItem.iosAvg;
+
         const row = document.createElement("tr");
         row.className = "hover:bg-charcoal-850/60 transition-colors";
         row.innerHTML = `
@@ -2547,11 +2634,11 @@
           <td class="py-2.5 px-3 text-emerald-400 font-mono">${dayItem.positive}</td>
           <td class="py-2.5 px-3 text-amber-400 font-mono">${dayItem.neutral}</td>
           <td class="py-2.5 px-3 text-rose-400 font-mono">${dayItem.negative}</td>
-          <td class="py-2.5 px-3 font-mono ${dayItem.androidAvg > 0 ? (dayItem.androidAvg >= 4 ? 'text-emerald-400' : 'text-amber-400') : 'text-slate-500'}">
-            ${dayItem.androidAvg > 0 ? `${dayItem.androidAvg.toFixed(2)} ★` : '-'}
+          <td class="py-2.5 px-3 font-mono ${displayAndroidAvg > 0 ? (displayAndroidAvg >= 4 ? 'text-emerald-400' : 'text-amber-400') : 'text-slate-500'}">
+            ${displayAndroidAvg > 0 ? `${displayAndroidAvg.toFixed(2)} ★` : '-'}
           </td>
-          <td class="py-2.5 px-3 font-mono ${dayItem.iosAvg > 0 ? (dayItem.iosAvg >= 4 ? 'text-blue-400' : 'text-amber-400') : 'text-slate-500'}">
-            ${dayItem.iosAvg > 0 ? `${dayItem.iosAvg.toFixed(2)} ★` : '-'}
+          <td class="py-2.5 px-3 font-mono ${displayIosAvg > 0 ? (displayIosAvg >= 4 ? 'text-blue-400' : 'text-amber-400') : 'text-slate-500'}">
+            ${displayIosAvg > 0 ? `${displayIosAvg.toFixed(2)} ★` : '-'}
           </td>
           <td class="py-2.5 px-3">
             ${dayItem.totalNewReviews > 0 ? `
