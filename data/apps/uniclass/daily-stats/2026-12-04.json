@@ -19,13 +19,13 @@
   },
   "latestRatingSnapshot": {
     "android": {
-      "average": 4.72,
-      "total": 1340
+      "average": 4.7,
+      "total": 1342
     },
     "ios": {
-      "average": 4.47,
-      "total": 978
+      "average": 4.49,
+      "total": 1017
     }
   },
-  "calculatedAt": "2026-12-04T11:04:36.451Z"
+  "calculatedAt": "2026-12-04T23:18:08.835Z"
 }
