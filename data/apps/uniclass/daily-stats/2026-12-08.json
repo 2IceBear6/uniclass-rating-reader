@@ -1,0 +1,31 @@
+{
+  "date": "2026-12-08",
+  "appId": "uniclass",
+  "totalNewReviews": 0,
+  "sentimentCounts": {
+    "positive": 0,
+    "neutral": 0,
+    "negative": 0
+  },
+  "platformBreakdown": {
+    "android": {
+      "newReviews": 0,
+      "averageRating": 0
+    },
+    "ios": {
+      "newReviews": 0,
+      "averageRating": 0
+    }
+  },
+  "latestRatingSnapshot": {
+    "android": {
+      "average": 4.7,
+      "total": 1342
+    },
+    "ios": {
+      "average": 4.49,
+      "total": 1018
+    }
+  },
+  "calculatedAt": "2026-12-08T05:06:37.762Z"
+}
